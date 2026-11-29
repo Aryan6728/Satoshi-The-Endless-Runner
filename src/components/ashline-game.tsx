@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { ChevronLeft, ChevronRight, ChevronsDown, Moon, RotateCcw, Sun, Volume2, VolumeX } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsDown, Moon, RotateCcw, Sun, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { Ashline, type ClearInfo, type OverInfo, type Phase } from "@/game/ashline";
 import { CHARACTERS, LEVELS, UPGRADES, levelById, showMeters, type UpgradeKey } from "@/game/meta";
 import type { SaveData } from "@/game/save";
 import { pushCloudSave } from "@/game/cloud-save";
+import { listBoard, postScore, readCallSign, riderKey, writeCallSign, type BoardRow } from "@/game/leaderboard";
 
 function fmt(n: number) {
   return Math.floor(n).toLocaleString("en-US");
@@ -34,6 +35,12 @@ export function AshlineGame({
   const [preview, setPreview] = useState("courier");
   const [card, setCard] = useState<OverInfo | null>(null);
   const [cleared, setCleared] = useState<ClearInfo | null>(null);
+  const [board, setBoard] = useState(false);
+  const [rows, setRows] = useState<BoardRow[]>([]);
+  const [youRank, setYouRank] = useState<number | null>(null);
+  const [call, setCall] = useState("");
+  const [boardNote, setBoardNote] = useState("");
+  const publishRef = useRef<(score: number, meters: number, levelName: string) => void>(() => {});
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -74,8 +81,14 @@ export function AshlineGame({
           }
         }
       },
-      onOver: (info) => setCard(info),
-      onClear: (info) => setCleared(info),
+      onOver: (info) => {
+        setCard(info);
+        publishRef.current(info.score, info.meters, info.levelName);
+      },
+      onClear: (info) => {
+        setCleared(info);
+        publishRef.current(info.score, info.meters, info.levelName);
+      },
     });
     gameRef.current = game;
     game.start();
@@ -85,6 +98,27 @@ export function AshlineGame({
     };
   }, [syncCloud]);
 
+  useEffect(() => {
+    setCall(readCallSign(identity));
+  }, [identity]);
+
+  publishRef.current = (score, meters, levelName) => {
+    const name = call.trim().length >= 2 ? call.trim() : readCallSign(identity);
+    void postScore({ data: { playerKey: riderKey(), name, score, meters, levelName } })
+      .then((result) => setYouRank(result.rank))
+      .catch(() => {});
+  };
+
+  const openBoard = () => {
+    setBoard(true);
+    setBoardNote("");
+    void listBoard({ data: riderKey() })
+      .then((data) => {
+        setRows(data.rows);
+        setYouRank(data.youRank);
+      })
+      .catch(() => setBoardNote("Board is unavailable"));
+  };
   const run = () => gameRef.current?.startRun();
   const slide = (e: PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -192,6 +226,14 @@ export function AshlineGame({
                 <button
                   type="button"
                   className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-fg"
+                  aria-label="Leaderboard"
+                  onClick={openBoard}
+                >
+                  <Trophy size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-fg"
                   aria-label={save.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                   onClick={() => gameRef.current?.toggleTheme()}
                 >
@@ -270,6 +312,9 @@ export function AshlineGame({
               <button type="button" className="mt-3 h-12 w-full rounded-xl bg-primary text-base font-semibold text-primary-ink" onClick={run}>
                 Play {level.name}
               </button>
+              <button type="button" className="mt-2 h-11 w-full rounded-xl border border-line text-sm font-semibold" onClick={openBoard}>
+                Leaderboard
+              </button>
               <p className="mt-2 text-center text-xs text-muted">Swipe up or tap to jump. Swipe down to slide.</p>
             </div>
           </section>
@@ -298,6 +343,9 @@ export function AshlineGame({
                     Run again
                   </button>
                 )}
+                <button type="button" className="col-span-2 h-11 rounded-xl border border-line text-sm font-semibold" onClick={openBoard}>
+                  Leaderboard{youRank ? ` · #${youRank}` : ""}
+                </button>
               </div>
             </div>
           </section>
@@ -321,8 +369,55 @@ export function AshlineGame({
                   <RotateCcw size={16} />
                   Retry
                 </button>
+                <button type="button" className="col-span-2 h-11 rounded-xl border border-line text-sm font-semibold" onClick={openBoard}>
+                  Leaderboard{youRank ? ` · #${youRank}` : ""}
+                </button>
               </div>
             </div>
+          </section>
+        ) : null}
+
+        {board ? (
+          <section className="absolute inset-0 z-20 flex flex-col bg-bg/95 p-4 backdrop-blur-md">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs tracking-[0.22em] text-primary">TOP RIDERS</p>
+                <h2 className="font-display text-3xl leading-none">Leaderboard</h2>
+              </div>
+              <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line" aria-label="Close leaderboard" onClick={() => setBoard(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <label className="mt-4 block text-xs text-muted">
+              Your name
+              <input
+                value={call}
+                maxLength={16}
+                onChange={(event) => setCall(event.target.value)}
+                onBlur={() => {
+                  try {
+                    setCall(writeCallSign(call));
+                  } catch {
+                    setCall(readCallSign(identity));
+                  }
+                }}
+                className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-base text-fg"
+              />
+            </label>
+            <p className="mt-2 text-sm text-muted">{youRank ? `Your best is #${youRank}` : "Finish a run to post a score"}</p>
+            <ol className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto">
+              {rows.length === 0 ? <li className="text-sm text-muted">{boardNote || "No scores yet"}</li> : null}
+              {rows.map((row) => (
+                <li key={row.rank} className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${row.you ? "border-primary bg-surface" : "border-line bg-surface-2"}`}>
+                  <span className="w-6 font-display text-lg text-primary">{row.rank}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{row.name}</span>
+                    <span className="block text-xs text-muted">{row.levelName} · {fmt(row.meters)}m</span>
+                  </span>
+                  <span className="font-display text-xl">{fmt(row.score)}</span>
+                </li>
+              ))}
+            </ol>
           </section>
         ) : null}
       </div>

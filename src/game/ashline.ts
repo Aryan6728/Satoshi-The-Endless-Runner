@@ -41,6 +41,7 @@ export type OverInfo = {
   record: boolean;
   meters: number;
   coins: number;
+  levelName: string;
 };
 
 export type ClearInfo = {
@@ -885,6 +886,7 @@ export class Ashline {
       record,
       meters: showMeters(this.meters),
       coins,
+      levelName: this.levelDef().name,
     });
   }
 
