@@ -6,6 +6,7 @@ import type { SaveData } from "@/game/save";
 import { pushCloudSave } from "@/game/cloud-save";
 import { listBoard, postScore, readCallSign, riderKey, writeCallSign, type BoardRow } from "@/game/leaderboard";
 import { SealRun } from "@/components/seal-run";
+import { ScoreShare } from "@/components/score-share";
 
 function fmt(n: number) {
   return Math.floor(n).toLocaleString("en-US");
@@ -323,7 +324,7 @@ export function AshlineGame({
 
         {phase === "clear" && cleared ? (
           <section className="ash-rise pointer-events-none absolute inset-0 flex items-center justify-center p-5">
-            <div className="pointer-events-auto w-full max-w-sm rounded-2xl border border-line bg-surface/95 p-6 backdrop-blur-md">
+            <div className="pointer-events-auto max-h-[92%] w-full max-w-sm overflow-y-auto rounded-2xl border border-line bg-surface/95 p-6 backdrop-blur-md">
               <p className="text-xs tracking-[0.22em] text-primary">BLOCK SEALED</p>
               <h2 className="mt-2 font-display text-4xl leading-none">{cleared.levelName}</h2>
               <p className="mt-3 text-sm text-fg">
@@ -331,6 +332,16 @@ export function AshlineGame({
                 <span className="text-muted"> · coins {fmt(cleared.coins)}</span>
               </p>
               <p className="mt-1 text-sm text-muted">{fmt(cleared.meters)}m · score {fmt(cleared.score)}</p>
+              <ScoreShare
+                name={call.trim() || "Guest"}
+                score={cleared.score}
+                meters={cleared.meters}
+                coins={cleared.coins}
+                levelName={cleared.levelName}
+                best={save?.best ?? cleared.score}
+                record={false}
+                sealed
+              />
               <SealRun key={`clear-${cleared.score}-${cleared.meters}`} score={cleared.score} meters={cleared.meters} levelName={cleared.levelName} />
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button type="button" className="h-12 rounded-xl border border-line text-sm font-semibold" onClick={() => gameRef.current?.toMenu()}>
@@ -355,14 +366,18 @@ export function AshlineGame({
 
         {phase === "over" && card ? (
           <section className="ash-rise pointer-events-none absolute inset-0 flex items-center justify-center p-5">
-            <div className="pointer-events-auto w-full max-w-sm rounded-2xl border border-line bg-surface/95 p-6 backdrop-blur-md">
+            <div className="pointer-events-auto max-h-[92%] w-full max-w-sm overflow-y-auto rounded-2xl border border-line bg-surface/95 p-6 backdrop-blur-md">
               <p className="text-xs tracking-[0.22em] text-accent">DERAILED</p>
-              <h2 className="mt-2 font-display text-5xl leading-none text-fg">{fmt(card.score)}</h2>
-              {card.record ? <p className="mt-2 text-sm font-semibold text-primary">New mark</p> : <p className="mt-2 text-sm text-muted">Best {fmt(card.best)}</p>}
-              <p className="mt-3 text-sm text-fg">
-                {fmt(card.meters)}m
-                <span className="text-muted"> · +{fmt(card.coins)} sats from coins</span>
-              </p>
+              <ScoreShare
+                name={call.trim() || "Guest"}
+                score={card.score}
+                meters={card.meters}
+                coins={card.coins}
+                levelName={card.levelName}
+                best={card.best}
+                record={card.record}
+                sealed={false}
+              />
               <SealRun key={`over-${card.score}-${card.meters}`} score={card.score} meters={card.meters} levelName={card.levelName} />
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button type="button" className="h-12 rounded-xl border border-line text-sm font-semibold" onClick={() => gameRef.current?.toMenu()}>
