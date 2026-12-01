@@ -1,14 +1,22 @@
 import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
+import { ChainBoard } from "@/components/chain-board";
 import { QOREX_INSTALL } from "@/game/qore-seal";
+
+const NAV = [
+  { href: "#how", label: "How to use" },
+  { href: "#why", label: "Why QoreChain" },
+  { href: "#features", label: "Features" },
+  { href: "#board", label: "Leaderboard" },
+];
 
 const FEATURES = [
   { title: "Jump and slide", body: "Tap or swipe up to jump. Swipe down to slide under a beam." },
   { title: "Six blocks", body: "The track gets denser each level, from the first block to the last." },
   { title: "Coins and upgrades", body: "Bank coins, then spend them on jump, slide, magnet, or a shield." },
   { title: "Guest, email, or wallet", body: "Play as a guest, sign in with email, or approve QoreX or an EVM signature." },
-  { title: "Leaderboard", body: "Your best run is posted. Names stay on this device until you sign in." },
-  { title: "QoreChain seal", body: "With QoreX on the diana testnet, a finished run can be signed on chain." },
+  { title: "Leaderboard", body: "Top runs are read from QoreChain. Paste a tx hash to check the hybrid signature." },
+  { title: "QoreChain seal", body: "A finished run is stored on diana with secp256k1 and an ML-DSA-87 signature." },
 ];
 
 function HeroRunner() {
@@ -125,12 +133,27 @@ function HeroRunner() {
 
 export function HomePage() {
   return (
-    <div className="fixed inset-0 overflow-y-auto bg-bg text-fg">
-      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-4">
-        <p className="font-display text-2xl">Satoshi</p>
-        <Link to="/play" className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-ink">
-          Play
-        </Link>
+    <div id="top" className="fixed inset-0 scroll-smooth overflow-y-auto bg-bg text-fg">
+      <header className="absolute inset-x-0 top-0 z-20 border-b border-line/70 bg-bg/85 backdrop-blur-md">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <a href="#top" className="font-display text-2xl">
+            Satoshi
+          </a>
+          <Link to="/play" className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-ink">
+            Play
+          </Link>
+        </div>
+        <nav aria-label="Features" className="flex gap-2 overflow-x-auto px-4 pb-3">
+          {NAV.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-fg"
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
       </header>
 
       <section className="relative h-dvh min-h-[640px]">
@@ -149,7 +172,7 @@ export function HomePage() {
       </section>
 
       <main className="mx-auto max-w-3xl space-y-16 px-6 py-16">
-        <section id="how">
+        <section id="how" className="scroll-mt-28">
           <p className="text-xs tracking-[0.22em] text-primary">HOW TO USE</p>
           <h2 className="mt-2 font-display text-4xl">Three steps, then you are running.</h2>
           <ol className="mt-6 space-y-4 text-sm leading-relaxed">
@@ -178,7 +201,7 @@ export function HomePage() {
           </ol>
         </section>
 
-        <section id="why">
+        <section id="why" className="scroll-mt-28">
           <p className="text-xs tracking-[0.22em] text-primary">WHY QORECHAIN</p>
           <h2 className="mt-2 font-display text-4xl">A score that is signed, not just saved.</h2>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">
@@ -188,7 +211,7 @@ export function HomePage() {
           </p>
         </section>
 
-        <section id="features">
+        <section id="features" className="scroll-mt-28">
           <p className="text-xs tracking-[0.22em] text-primary">FEATURES</p>
           <h2 className="mt-2 font-display text-4xl">What the run actually does.</h2>
           <ul className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -199,6 +222,17 @@ export function HomePage() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section id="board" className="scroll-mt-28">
+          <p className="text-xs tracking-[0.22em] text-primary">LEADERBOARD</p>
+          <h2 className="mt-2 font-display text-4xl">Scores from the chain.</h2>
+          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">
+            These runs were stored by the game wallet on diana. A quantum-safe row has both signatures. Paste a hash to check one.
+          </p>
+          <div className="mt-6 flex h-[36rem] flex-col overflow-hidden rounded-2xl border border-line bg-surface p-2">
+            <ChainBoard />
+          </div>
         </section>
       </main>
 

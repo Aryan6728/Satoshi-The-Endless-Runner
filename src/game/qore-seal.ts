@@ -83,9 +83,11 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(raw);
 }
 
-export function memoForRun(score: number, meters: number, levelName: string): string {
+export function memoForRun(score: number, meters: number, levelName: string, name = ""): string {
   const level = levelName.replace(/[^a-zA-Z0-9 -]/g, "").slice(0, 24).trim() || "run";
-  return `satoshi score=${Math.floor(score)} meters=${Math.floor(meters)} level=${level}`.slice(0, 256);
+  const rider = name.replace(/[^a-zA-Z0-9 ._-]/g, "").trim().slice(0, 16);
+  const named = rider.length >= 2 ? ` name=${rider}` : "";
+  return `satoshi score=${Math.floor(score)} meters=${Math.floor(meters)} level=${level}${named}`.slice(0, 256);
 }
 
 export function proofUrl(txHash: string): string {

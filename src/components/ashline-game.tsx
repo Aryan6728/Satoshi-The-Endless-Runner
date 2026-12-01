@@ -7,6 +7,7 @@ import { pushCloudSave } from "@/game/cloud-save";
 import { listBoard, postScore, claimWeekly, readCallSign, riderKey, writeCallSign, type BoardRow, type WeekPrize } from "@/game/leaderboard";
 import { proofUrl } from "@/game/qore-seal";
 import { SealRun } from "@/components/seal-run";
+import { ChainBoard } from "@/components/chain-board";
 import { ScoreShare } from "@/components/score-share";
 
 function fmt(n: number) {
@@ -43,6 +44,7 @@ export function AshlineGame({
   const [card, setCard] = useState<OverInfo | null>(null);
   const [cleared, setCleared] = useState<ClearInfo | null>(null);
   const [board, setBoard] = useState(false);
+  const [lane, setLane] = useState<"chain" | "saved">("chain");
   const [rows, setRows] = useState<BoardRow[]>([]);
   const [youRank, setYouRank] = useState<number | null>(null);
   const [call, setCall] = useState("");
@@ -399,7 +401,7 @@ export function AshlineGame({
                 record={false}
                 sealed
               />
-              <SealRun key={`clear-${cleared.score}-${cleared.meters}`} score={cleared.score} meters={cleared.meters} levelName={cleared.levelName} />
+              <SealRun key={`clear-${cleared.score}-${cleared.meters}`} score={cleared.score} meters={cleared.meters} levelName={cleared.levelName} name={call.trim() || "Guest"} />
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button type="button" className="h-12 rounded-xl border border-line text-sm font-semibold" onClick={() => gameRef.current?.toMenu()}>
                   Hangar
@@ -435,7 +437,7 @@ export function AshlineGame({
                 record={card.record}
                 sealed={false}
               />
-              <SealRun key={`over-${card.score}-${card.meters}`} score={card.score} meters={card.meters} levelName={card.levelName} />
+              <SealRun key={`over-${card.score}-${card.meters}`} score={card.score} meters={card.meters} levelName={card.levelName} name={call.trim() || "Guest"} />
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button type="button" className="h-12 rounded-xl border border-line text-sm font-semibold" onClick={() => gameRef.current?.toMenu()}>
                   Hangar
@@ -479,6 +481,18 @@ export function AshlineGame({
                 className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-base text-fg"
               />
             </label>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setLane("chain")} className={`h-10 rounded-xl text-sm font-semibold ${lane === "chain" ? "bg-primary text-primary-ink" : "border border-line"}`}>
+                On chain
+              </button>
+              <button type="button" onClick={() => setLane("saved")} className={`h-10 rounded-xl text-sm font-semibold ${lane === "saved" ? "bg-primary text-primary-ink" : "border border-line"}`}>
+                Saved
+              </button>
+            </div>
+            {lane === "chain" ? (
+              <ChainBoard />
+            ) : (
+              <>
             <p className="mt-2 text-sm text-muted">{youRank ? `Your best is #${youRank}` : "Finish a run to post a score"}</p>
             {week ? (
               <div className="mt-3 rounded-xl border border-line bg-surface p-3">
@@ -524,6 +538,8 @@ export function AshlineGame({
                 </li>
               ))}
             </ol>
+              </>
+            )}
           </section>
         ) : null}
       </div>

@@ -1,25 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { proofUrl } from "@/game/qore-seal";
-import { storeChainScore } from "@/game/chain-score";
+import { storeChainScore, verifyChainScore } from "@/game/chain-score";
+import type { VerifyResult } from "@/game/chain-proof";
 
 const started = new Set<string>();
 
-export function SealRun({ score, meters, levelName }: { score: number; meters: number; levelName: string }) {
+export function SealRun({ score, meters, levelName, name }: { score: number; meters: number; levelName: string; name: string }) {
   const [stamp] = useState(() => `${score}:${meters}:${levelName}:${Date.now()}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [address, setAddress] = useState("");
   const [txHash, setTxHash] = useState("");
+  const [proof, setProof] = useState<VerifyResult | null>(null);
   const held = useRef(false);
 
   const write = async () => {
     setBusy(true);
     setError("");
     try {
-      const result = await storeChainScore({ data: { score, meters, levelName } });
+      const result = await storeChainScore({ data: { score, meters, levelName, name } });
       setAddress(result.address);
-      if (result.ok) setTxHash(result.txHash);
-      else setError(result.error);
+      if (result.ok) {
+        setTxHash(result.txHash);
+        const checked = await verifyChainScore({ data: { hash: result.txHash } }).catch(() => null);
+        if (checked) setProof(checked);
+      } else setError(result.error);
     } catch (err) {
       started.delete(stamp);
       setError(err instanceof Error ? err.message : "Could not store this score.");
@@ -46,6 +51,11 @@ export function SealRun({ score, meters, levelName }: { score: number; meters: n
           <a className="font-semibold text-primary underline" href={proofUrl(txHash)} target="_blank" rel="noreferrer">
             View on explorer
           </a>
+          {proof?.ok ? (
+            <span className="mt-2 inline-flex rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold tracking-wide text-primary-ink">
+              Quantum-safe · {proof.score.algorithm} + secp256k1
+            </span>
+          ) : null}
           <span className="mt-1 block text-xs text-muted">On the explorer, switch the toggle to Testnet.</span>
         </p>
       ) : busy ? (
