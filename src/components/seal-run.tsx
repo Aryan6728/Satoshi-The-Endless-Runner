@@ -46,8 +46,8 @@ export function SealRun({ score, meters, levelName }: { score: number; meters: n
           <a className="font-semibold text-primary underline" href={proofUrl(txHash)} target="_blank" rel="noreferrer">
             View on explorer
           </a>
+          <span className="mt-1 block text-xs text-muted">On the explorer, switch the toggle to Testnet.</span>
         </p>
-        <p className="mt-1 text-xs text-muted">On the explorer, switch the toggle to Testnet.</p>
       ) : busy ? (
         <p className="mt-2 text-sm text-muted">Storing this score on QoreChain.</p>
       ) : (
