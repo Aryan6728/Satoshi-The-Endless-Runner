@@ -11,6 +11,8 @@ import { memoForRun } from "@/game/qore-seal";
 
 const REST = "https://api-testnet.qore.host";
 const MIN_UQOR = 100_000n;
+const PRIZE_UQOR = 1_000_000n;
+const KEEP_UQOR = 2_000_000n;
 
 type Ready = {
   tx: Awaited<ReturnType<Awaited<ReturnType<typeof createClient>["connectTx"]>>>;
@@ -93,6 +95,34 @@ async function writeScore(input: { score: number; meters: number; levelName: str
 
 export function publishScore(input: { score: number; meters: number; levelName: string }) {
   const run = queue.then(() => writeScore(input), () => writeScore(input));
+  queue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function writePrize(to: string, week: string, score: number): Promise<ChainScoreResult> {
+  const account = await wallet();
+  const balance = await balanceOf(account.address);
+  if (balance < PRIZE_UQOR + KEEP_UQOR) {
+    return { ok: false, address: account.address, error: "Game wallet is low on test QOR. The weekly prize is paused." };
+  }
+  if (!account.registered) {
+    await ensurePqcRegistered(account.tx, { pqcKeypair: account.pqcKeypair, rest: account.rest });
+    account.registered = true;
+  }
+  const result = await account.tx.bankSend(to, [{ denom: "uqor", amount: PRIZE_UQOR.toString() }], {
+    memo: `satoshi weekly prize week=${week} score=${score}`.slice(0, 256),
+  });
+  if (!result.transactionHash || result.code !== 0) {
+    return { ok: false, address: account.address, error: "QoreChain rejected the prize." };
+  }
+  return { ok: true, txHash: result.transactionHash, address: account.address };
+}
+
+export function sendPrize(to: string, week: string, score: number) {
+  const run = queue.then(() => writePrize(to, week, score), () => writePrize(to, week, score));
   queue = run.then(
     () => undefined,
     () => undefined,

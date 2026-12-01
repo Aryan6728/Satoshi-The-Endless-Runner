@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AshlineGame } from "@/components/ashline-game";
 import { EntryScreen } from "@/components/entry-screen";
 import { loadCloudSave, pushCloudSave } from "@/game/cloud-save";
+import { emailRiderKey, walletRiderKey } from "@/game/rider";
+import { riderKey } from "@/game/leaderboard";
 import { loadSave, restoreGuestSave, stashGuestSave, writeSave } from "@/game/save";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
@@ -113,6 +115,18 @@ export function GameShell() {
     setChoice(null);
   };
 
+  const playerKey = useMemo(() => {
+    if (choice === "wallet" && wallet) {
+      try {
+        return walletRiderKey(wallet);
+      } catch {
+        return riderKey();
+      }
+    }
+    if (choice === "account" && user?.primaryEmail) return emailRiderKey(user.primaryEmail);
+    return riderKey();
+  }, [choice, wallet, user?.primaryEmail]);
+
   if (!ready || isPending) {
     return (
       <main className="grid h-dvh place-items-center bg-bg text-fg">
@@ -128,6 +142,7 @@ export function GameShell() {
   }
 
   const identity = choice === "account" ? (user?.primaryEmail ?? "Account") : choice === "wallet" ? shortAddress(wallet) : "Guest";
+  const verified = choice === "account" || choice === "wallet";
 
-  return <AshlineGame syncCloud={choice === "account"} identity={identity} onAccount={leave} />;
+  return <AshlineGame syncCloud={choice === "account"} identity={identity} playerKey={playerKey} verified={verified} onAccount={leave} />;
 }

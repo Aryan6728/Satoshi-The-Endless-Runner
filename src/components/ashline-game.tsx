@@ -4,7 +4,8 @@ import { Ashline, type ClearInfo, type OverInfo, type Phase } from "@/game/ashli
 import { CHARACTERS, LEVELS, UPGRADES, levelById, showMeters, type UpgradeKey } from "@/game/meta";
 import type { SaveData } from "@/game/save";
 import { pushCloudSave } from "@/game/cloud-save";
-import { listBoard, postScore, readCallSign, riderKey, writeCallSign, type BoardRow } from "@/game/leaderboard";
+import { listBoard, postScore, claimWeekly, readCallSign, writeCallSign, type BoardRow, type WeekPrize } from "@/game/leaderboard";
+import { proofUrl } from "@/game/qore-seal";
 import { SealRun } from "@/components/seal-run";
 import { ScoreShare } from "@/components/score-share";
 
@@ -15,10 +16,14 @@ function fmt(n: number) {
 export function AshlineGame({
   syncCloud,
   identity,
+  playerKey,
+  verified,
   onAccount,
 }: {
   syncCloud: boolean;
   identity: string;
+  playerKey: string;
+  verified: boolean;
   onAccount: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -42,7 +47,15 @@ export function AshlineGame({
   const [youRank, setYouRank] = useState<number | null>(null);
   const [call, setCall] = useState("");
   const [boardNote, setBoardNote] = useState("");
+  const [yourBest, setYourBest] = useState(0);
+  const [week, setWeek] = useState<WeekPrize | null>(null);
+  const [claimNote, setClaimNote] = useState("");
+  const [claimBusy, setClaimBusy] = useState(false);
   const publishRef = useRef<(score: number, meters: number, levelName: string) => void>(() => {});
+  const riderRef = useRef(playerKey);
+  const verifiedRef = useRef(verified);
+  riderRef.current = playerKey;
+  verifiedRef.current = verified;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -106,20 +119,51 @@ export function AshlineGame({
 
   publishRef.current = (score, meters, levelName) => {
     const name = call.trim().length >= 2 ? call.trim() : readCallSign(identity);
-    void postScore({ data: { playerKey: riderKey(), name, score, meters, levelName } })
-      .then((result) => setYouRank(result.rank))
+    void postScore({ data: { playerKey: riderRef.current, name, score, meters, levelName, verified: verifiedRef.current } })
+      .then((result) => {
+        setYouRank(result.rank);
+        setYourBest(result.best);
+        setWeek(result.week);
+      })
       .catch(() => {});
   };
+
+  const applyBoard = (data: { rows: BoardRow[]; youRank: number | null; yourBest: number; week: WeekPrize }) => {
+    setRows(data.rows);
+    setYouRank(data.youRank);
+    setYourBest(data.yourBest);
+    setWeek(data.week);
+  };
+
+  useEffect(() => {
+    void listBoard({ data: playerKey })
+      .then(applyBoard)
+      .catch(() => {});
+  }, [playerKey]);
 
   const openBoard = () => {
     setBoard(true);
     setBoardNote("");
-    void listBoard({ data: riderKey() })
-      .then((data) => {
-        setRows(data.rows);
-        setYouRank(data.youRank);
-      })
+    setClaimNote("");
+    void listBoard({ data: playerKey })
+      .then(applyBoard)
       .catch(() => setBoardNote("Board is unavailable"));
+  };
+
+  const claimPrize = () => {
+    setClaimBusy(true);
+    setClaimNote("");
+    void claimWeekly({ data: playerKey })
+      .then((result) => {
+        if (!result.ok) {
+          setClaimNote(result.error);
+          return;
+        }
+        setClaimNote("1 QOR sent.");
+        setWeek((current) => (current ? { ...current, claimed: true, claimable: false, txHash: result.txHash } : current));
+      })
+      .catch(() => setClaimNote("Could not send the prize."))
+      .finally(() => setClaimBusy(false));
   };
   const run = () => gameRef.current?.startRun();
   const slide = (e: PointerEvent<HTMLButtonElement>) => {
@@ -215,6 +259,7 @@ export function AshlineGame({
               <div>
                 <p className="text-xs tracking-[0.22em] text-primary">THE ENDLESS RUNNER</p>
                 <h1 className="font-display text-4xl leading-none text-fg">Satoshi</h1>
+                {yourBest > 0 ? <p className="mt-1 text-xs text-muted">Best {fmt(yourBest)}</p> : null}
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -224,6 +269,7 @@ export function AshlineGame({
                 >
                   {identity}
                 </button>
+                {verified ? <p className="rounded-full bg-primary/15 px-3 py-2 text-xs font-semibold text-primary">Verified</p> : null}
                 <p className="rounded-full bg-surface px-3 py-2 text-sm font-semibold text-primary">{fmt(save.sats)} sats</p>
                 <button
                   type="button"
@@ -423,13 +469,44 @@ export function AshlineGame({
               />
             </label>
             <p className="mt-2 text-sm text-muted">{youRank ? `Your best is #${youRank}` : "Finish a run to post a score"}</p>
+            {week ? (
+              <div className="mt-3 rounded-xl border border-line bg-surface p-3">
+                <p className="text-xs tracking-[0.18em] text-primary">WEEK OF {week.week}</p>
+                <p className="mt-1 text-sm text-fg">
+                  {week.score > 0 ? (
+                    <>
+                      Top {fmt(week.score)} · {week.name}
+                    </>
+                  ) : (
+                    "No score this week yet."
+                  )}
+                </p>
+                {week.claimed ? (
+                  <a className="mt-2 inline-block text-sm font-semibold text-primary underline" href={proofUrl(week.txHash)} target="_blank" rel="noreferrer">
+                    1 QOR claimed
+                  </a>
+                ) : week.claimable ? (
+                  <button type="button" disabled={claimBusy} onClick={claimPrize} className="mt-2 h-10 w-full rounded-xl bg-primary text-sm font-semibold text-primary-ink disabled:opacity-50">
+                    {claimBusy ? "Sending…" : "Claim 1 QOR"}
+                  </button>
+                ) : week.you ? (
+                  <p className="mt-2 text-xs text-muted">You lead this week. Sign in with QoreX or EVM to claim 1 test QOR.</p>
+                ) : (
+                  <p className="mt-2 text-xs text-muted">The weekly top wallet claims 1 test QOR.</p>
+                )}
+                {claimNote ? <p className="mt-2 text-xs text-muted">{claimNote}</p> : null}
+              </div>
+            ) : null}
             <ol className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto">
               {rows.length === 0 ? <li className="text-sm text-muted">{boardNote || "No scores yet"}</li> : null}
               {rows.map((row) => (
                 <li key={row.rank} className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${row.you ? "border-primary bg-surface" : "border-line bg-surface-2"}`}>
                   <span className="w-6 font-display text-lg text-primary">{row.rank}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{row.name}</span>
+                    <span className="block truncate font-semibold">
+                      {row.name}
+                      {row.verified ? <span className="ml-2 text-[10px] tracking-wide text-primary">VERIFIED</span> : null}
+                    </span>
                     <span className="block text-xs text-muted">{row.levelName} · {fmt(row.meters)}m</span>
                   </span>
                   <span className="font-display text-xl">{fmt(row.score)}</span>
