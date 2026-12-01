@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { GameShell } from "@/components/game-shell";
+import { HomePage } from "@/components/home-page";
 
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
-  return <GameShell />;
+  return <HomePage />;
 }

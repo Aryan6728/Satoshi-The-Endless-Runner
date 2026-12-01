@@ -6,15 +6,24 @@ import { loadSave, restoreGuestSave, stashGuestSave, writeSave } from "@/game/sa
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
 const ENTRY = "satoshi.entry";
+const WALLET = "satoshi.wallet";
 
-type Choice = "guest" | "account";
+type Choice = "guest" | "account" | "wallet";
 
 function readChoice(): Choice | null {
   try {
     const value = sessionStorage.getItem(ENTRY);
-    return value === "guest" || value === "account" ? value : null;
+    return value === "guest" || value === "account" || value === "wallet" ? value : null;
   } catch {
     return null;
+  }
+}
+
+function readWallet(): string {
+  try {
+    return sessionStorage.getItem(WALLET) ?? "";
+  } catch {
+    return "";
   }
 }
 
@@ -27,14 +36,35 @@ function storeChoice(choice: Choice | null) {
   }
 }
 
+function storeWallet(address: string) {
+  try {
+    if (address) sessionStorage.setItem(WALLET, address);
+    else sessionStorage.removeItem(WALLET);
+  } catch {
+    /* ignore */
+  }
+}
+
+function shortAddress(address: string) {
+  if (address.length < 12) return address;
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
+
+export function rememberWallet(address: string) {
+  storeWallet(address);
+  storeChoice("wallet");
+}
+
 export function GameShell() {
   const { user, isPending } = useCurrentUserState();
   const [choice, setChoice] = useState<Choice | null>(null);
+  const [wallet, setWallet] = useState("");
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setChoice(readChoice());
+    setWallet(readWallet());
     setReady(true);
   }, []);
 
@@ -69,8 +99,17 @@ export function GameShell() {
     }
   };
 
+  const enterWallet = (address: string) => {
+    storeWallet(address);
+    storeChoice("wallet");
+    setWallet(address);
+    setChoice("wallet");
+  };
+
   const leave = () => {
     storeChoice(null);
+    storeWallet("");
+    setWallet("");
     setChoice(null);
   };
 
@@ -82,15 +121,13 @@ export function GameShell() {
     );
   }
 
-  if (!choice || (choice === "account" && !user)) {
-    return <EntryScreen user={user} busy={busy} onGuest={enterGuest} onAccount={() => void enterAccount()} />;
+  if (!choice || (choice === "account" && !user) || (choice === "wallet" && !wallet)) {
+    return (
+      <EntryScreen user={user} busy={busy} onGuest={enterGuest} onAccount={() => void enterAccount()} onWallet={enterWallet} />
+    );
   }
 
-  return (
-    <AshlineGame
-      syncCloud={choice === "account"}
-      identity={choice === "account" ? (user?.primaryEmail ?? "Account") : "Guest"}
-      onAccount={leave}
-    />
-  );
+  const identity = choice === "account" ? (user?.primaryEmail ?? "Account") : choice === "wallet" ? shortAddress(wallet) : "Guest";
+
+  return <AshlineGame syncCloud={choice === "account"} identity={identity} onAccount={leave} />;
 }

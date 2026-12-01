@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { EntryScreen } from "@/components/entry-screen";
+import { rememberWallet } from "@/components/game-shell";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
 export const Route = createFileRoute("/login")({ component: Login });
@@ -18,8 +19,12 @@ function Login() {
     <EntryScreen
       user={user}
       busy={false}
-      onGuest={() => void navigate({ to: "/" })}
-      onAccount={() => void navigate({ to: "/" })}
+      onGuest={() => void navigate({ to: "/play" })}
+      onAccount={() => void navigate({ to: "/play" })}
+      onWallet={(address) => {
+        rememberWallet(address);
+        void navigate({ to: "/play" });
+      }}
     />
   );
 }

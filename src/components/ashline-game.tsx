@@ -5,6 +5,7 @@ import { CHARACTERS, LEVELS, UPGRADES, levelById, showMeters, type UpgradeKey } 
 import type { SaveData } from "@/game/save";
 import { pushCloudSave } from "@/game/cloud-save";
 import { listBoard, postScore, readCallSign, riderKey, writeCallSign, type BoardRow } from "@/game/leaderboard";
+import { SealRun } from "@/components/seal-run";
 
 function fmt(n: number) {
   return Math.floor(n).toLocaleString("en-US");
@@ -330,6 +331,7 @@ export function AshlineGame({
                 <span className="text-muted"> · coins {fmt(cleared.coins)}</span>
               </p>
               <p className="mt-1 text-sm text-muted">{fmt(cleared.meters)}m · score {fmt(cleared.score)}</p>
+              <SealRun key={`clear-${cleared.score}-${cleared.meters}`} score={cleared.score} meters={cleared.meters} levelName={cleared.levelName} />
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button type="button" className="h-12 rounded-xl border border-line text-sm font-semibold" onClick={() => gameRef.current?.toMenu()}>
                   Hangar
@@ -361,6 +363,7 @@ export function AshlineGame({
                 {fmt(card.meters)}m
                 <span className="text-muted"> · +{fmt(card.coins)} sats from coins</span>
               </p>
+              <SealRun key={`over-${card.score}-${card.meters}`} score={card.score} meters={card.meters} levelName={card.levelName} />
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button type="button" className="h-12 rounded-xl border border-line text-sm font-semibold" onClick={() => gameRef.current?.toMenu()}>
                   Hangar

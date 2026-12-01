@@ -2,25 +2,32 @@ import { useState } from "react";
 import { authClient } from "@/lib/auth/client";
 import { UserButton } from "@/lib/auth/gates";
 import type { AppUser } from "@/lib/auth/use-current-user";
+import { connectQorex, QOREX_INSTALL } from "@/game/qore-seal";
+import { signInWithEvm } from "@/game/wallet-auth";
 
 type Mode = "in" | "up";
+type WalletBusy = "" | "qore" | "evm";
 
 export function EntryScreen({
   user,
   busy,
   onGuest,
   onAccount,
+  onWallet,
 }: {
   user: AppUser | null;
   busy: boolean;
   onGuest: () => void;
   onAccount: () => void;
+  onWallet: (address: string) => void;
 }) {
   const [mode, setMode] = useState<Mode>("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [walletError, setWalletError] = useState("");
   const [pending, setPending] = useState(false);
+  const [walletBusy, setWalletBusy] = useState<WalletBusy>("");
 
   const submit = async () => {
     const mail = email.trim().toLowerCase();
@@ -50,16 +57,58 @@ export function EntryScreen({
     onAccount();
   };
 
+  const useWallet = async (kind: WalletBusy) => {
+    setWalletBusy(kind);
+    setWalletError("");
+    try {
+      const address = kind === "qore" ? await connectQorex() : await signInWithEvm();
+      onWallet(address);
+    } catch (err) {
+      setWalletError(err instanceof Error ? err.message : "Could not sign in.");
+    } finally {
+      setWalletBusy("");
+    }
+  };
+
   return (
-    <main className="flex h-dvh flex-col bg-bg text-fg">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-end px-5 pb-8">
+    <main className="flex h-dvh flex-col overflow-y-auto bg-bg text-fg">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-end px-5 py-8">
         <p className="text-xs tracking-[0.22em] text-primary">THE ENDLESS RUNNER</p>
         <h1 className="mt-2 font-display text-5xl leading-none">Satoshi</h1>
-        <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">
-          Play as a guest, or keep your sats and levels on an email account.
-        </p>
+        <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Guest, email, QoreX, or an EVM signature. Then you run.</p>
 
-        <div className="ash-rise mt-8 rounded-3xl border border-line bg-surface p-4">
+        <div className="mt-6 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={busy || walletBusy !== ""}
+            onClick={() => void useWallet("qore")}
+            className="h-12 rounded-xl border border-line text-sm font-semibold disabled:opacity-50"
+          >
+            {walletBusy === "qore" ? "QoreX…" : "QoreX"}
+          </button>
+          <button
+            type="button"
+            disabled={busy || walletBusy !== ""}
+            onClick={() => void useWallet("evm")}
+            className="h-12 rounded-xl border border-line text-sm font-semibold disabled:opacity-50"
+          >
+            {walletBusy === "evm" ? "EVM…" : "EVM"}
+          </button>
+        </div>
+        {walletError ? (
+          <p className="mt-2 text-sm text-accent">
+            {walletError}{" "}
+            {walletError.includes("Install QoreX") ? (
+              <a className="underline" href={QOREX_INSTALL} target="_blank" rel="noreferrer">
+                Get QoreX
+              </a>
+            ) : null}
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-muted">EVM sign-in needs QoreX on the diana testnet. The game cannot switch it for you.</p>
+        )}
+
+        <div className="ash-rise mt-4 rounded-3xl border border-line bg-surface p-4">
           {user ? (
             <div className="space-y-3">
               <p className="text-sm text-muted">Signed in</p>
@@ -140,7 +189,7 @@ export function EntryScreen({
 
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || walletBusy !== ""}
             onClick={onGuest}
             className="mt-3 h-12 w-full rounded-xl border border-line text-sm font-semibold disabled:opacity-50"
           >
