@@ -89,7 +89,8 @@ export function memoForRun(score: number, meters: number, levelName: string): st
 }
 
 export function proofUrl(txHash: string): string {
-  return `https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/${txHash}`;
+  const hash = txHash.replace(/^0x/i, "").toUpperCase();
+  return `https://explore.qore.network/tx/${hash}`;
 }
 
 export async function connectQorex(): Promise<string> {
