@@ -4,7 +4,7 @@ import { Ashline, type ClearInfo, type OverInfo, type Phase } from "@/game/ashli
 import { CHARACTERS, LEVELS, UPGRADES, levelById, showMeters, type UpgradeKey } from "@/game/meta";
 import type { SaveData } from "@/game/save";
 import { pushCloudSave } from "@/game/cloud-save";
-import { listBoard, postScore, claimWeekly, readCallSign, writeCallSign, type BoardRow, type WeekPrize } from "@/game/leaderboard";
+import { listBoard, postScore, claimWeekly, readCallSign, riderKey, writeCallSign, type BoardRow, type WeekPrize } from "@/game/leaderboard";
 import { proofUrl } from "@/game/qore-seal";
 import { SealRun } from "@/components/seal-run";
 import { ScoreShare } from "@/components/score-share";
@@ -119,7 +119,18 @@ export function AshlineGame({
 
   publishRef.current = (score, meters, levelName) => {
     const name = call.trim().length >= 2 ? call.trim() : readCallSign(identity);
-    void postScore({ data: { playerKey: riderRef.current, name, score, meters, levelName, verified: verifiedRef.current } })
+    const deviceKey = riderKey();
+    void postScore({
+      data: {
+        playerKey: riderRef.current,
+        name,
+        score,
+        meters,
+        levelName,
+        verified: verifiedRef.current,
+        deviceKey: deviceKey === riderRef.current ? "" : deviceKey,
+      },
+    })
       .then((result) => {
         setYouRank(result.rank);
         setYourBest(result.best);
@@ -503,10 +514,10 @@ export function AshlineGame({
                 <li key={row.rank} className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${row.you ? "border-primary bg-surface" : "border-line bg-surface-2"}`}>
                   <span className="w-6 font-display text-lg text-primary">{row.rank}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">
-                      {row.name}
-                      {row.verified ? <span className="ml-2 text-[10px] tracking-wide text-primary">VERIFIED</span> : null}
-                    </span>
+                    <span className="block truncate font-semibold">{row.name}</span>
+                    {row.verified ? (
+                      <span className="mt-1 inline-flex rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold tracking-wide text-primary-ink">VERIFIED</span>
+                    ) : null}
                     <span className="block text-xs text-muted">{row.levelName} · {fmt(row.meters)}m</span>
                   </span>
                   <span className="font-display text-xl">{fmt(row.score)}</span>

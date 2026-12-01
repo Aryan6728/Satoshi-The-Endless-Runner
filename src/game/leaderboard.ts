@@ -39,6 +39,17 @@ function cleanName(value: string) {
   return name;
 }
 
+function flagged(value: unknown) {
+  return value === true || value === "t" || value === "true";
+}
+
+function deviceKeyOf(value: unknown) {
+  if (typeof value !== "string") return "";
+  const key = value.trim();
+  if (!/^[a-zA-Z0-9]{8,32}$/.test(key) || isEmailKey(key) || isWalletKey(key)) return "";
+  return key;
+}
+
 function cleanScore(value: number) {
   const score = Math.floor(value);
   if (!Number.isFinite(score) || score < 1 || score > 9_999_999) throw new Error("Bad score");
@@ -135,7 +146,7 @@ export const listBoard = createServerFn({ method: "GET" })
         meters: Number(row.meters),
         levelName: row.level_name,
         you: row.player_key === playerKey,
-        verified: Boolean(row.verified),
+        verified: flagged(row.verified) || isEmailKey(row.player_key) || isWalletKey(row.player_key),
       })),
       youRank,
       yourBest,
@@ -144,9 +155,10 @@ export const listBoard = createServerFn({ method: "GET" })
   });
 
 export const postScore = createServerFn({ method: "POST" })
-  .validator((input: { playerKey: string; name: string; score: number; meters: number; levelName: string; verified?: boolean }) => {
+  .validator((input: { playerKey: string; name: string; score: number; meters: number; levelName: string; verified?: boolean; deviceKey?: string }) => {
     const playerKey = cleanKey(input.playerKey);
     const verified = input.verified === true && (isWalletKey(playerKey) || isEmailKey(playerKey));
+    const deviceKey = deviceKeyOf(input.deviceKey);
     return {
       playerKey,
       name: cleanName(input.name),
@@ -155,6 +167,7 @@ export const postScore = createServerFn({ method: "POST" })
       levelName: LEVEL_NAMES.has(input.levelName) ? input.levelName : "Genesis",
       verified,
       wallet: isWalletKey(playerKey) ? playerKey : "",
+      deviceKey: verified && deviceKey && deviceKey !== playerKey ? deviceKey : "",
     };
   })
   .handler(async ({ data }) => {
@@ -175,6 +188,23 @@ export const postScore = createServerFn({ method: "POST" })
       where runner_scores.score < excluded.score
     `;
     if (data.verified) {
+      if (data.deviceKey) {
+        const older = await sql<{ score: number; meters: number; level_name: string }>`
+          select score, meters, level_name from runner_scores where player_key = ${data.deviceKey}
+        `;
+        const prior = older[0];
+        if (prior && Number(prior.score) > data.score) {
+          await sql`
+            update runner_scores
+            set score = ${Number(prior.score)},
+                meters = ${Number(prior.meters)},
+                level_name = ${prior.level_name}
+            where player_key = ${data.playerKey}
+          `;
+        }
+        await sql`delete from runner_scores where player_key = ${data.deviceKey}`;
+        await sql`delete from runner_weeks where player_key = ${data.deviceKey} and week_start = ${week}`;
+      }
       await sql`
         update runner_scores
         set verified = true,
